@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wordle</title>
+<style>
+  *{box-sizing:border-box;} body{margin:0;min-height:100vh;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:14px;background:#0b1220;color:#e5e7eb;
+    font-family:system-ui,Segoe UI,Roboto,sans-serif;text-align:center;}
+  h1{margin:6px 0 0;} #board{display:grid;grid-template-rows:repeat(6,52px);gap:6px;}
+  .row{display:grid;grid-template-columns:repeat(5,52px);gap:6px;}
+  .tile{width:52px;height:52px;border:2px solid #334155;border-radius:6px;display:flex;align-items:center;justify-content:center;
+    font-size:28px;font-weight:800;text-transform:uppercase;transition:background .2s,transform .1s;}
+  .tile.filled{border-color:#64748b;transform:scale(1.05);} .tile.g{background:#16a34a;border-color:#16a34a;color:#fff;}
+  .tile.y{background:#ca8a04;border-color:#ca8a04;color:#fff;} .tile.b{background:#334155;border-color:#334155;color:#cbd5e1;}
+  #kb{display:flex;flex-direction:column;gap:6px;} .krow{display:flex;gap:5px;justify-content:center;}
+  .key{min-width:34px;height:48px;padding:0 10px;border:0;border-radius:6px;background:#475569;color:#fff;font-weight:700;cursor:pointer;font-size:14px;}
+  .key.g{background:#16a34a;} .key.y{background:#ca8a04;} .key.b{background:#1e293b;color:#64748b;}
+  .msg{height:24px;font-size:18px;font-weight:700;} button.new{background:#e5e7eb;color:#111;padding:8px 18px;font-weight:700;border-radius:8px;cursor:pointer;border:0;}
+  .hint{font-size:13px;opacity:.55;}
+</style>
+</head>
+<body>
+  <h1>🟩 Wordle</h1>
+  <div class="msg" id="msg">Guess the 5-letter word in 6 tries</div>
+  <div id="board"></div>
+  <div id="kb"></div>
+  <button class="new" id="btn">New Word</button>
+  <div class="hint">Type a guess and press Enter. 🟩 right spot · 🟨 in the word, wrong spot · ⬛ not in the word.</div>
+<script>
+const ANSWERS=('apple brave crane drink eagle flame ghost happy ivory jolly knife lemon mango noble ocean piano queen river stone table umbra vivid witty xenon yacht zebra bloom charm depth eager frost glide house input juice karma light money north opera pearl quart round shine trace under value wheat youth zesty about beach cloud dance earth fairy grape heart image joker koala latch mirth ninja olive plaza quiet realm sugar tiger unity venom water agile blaze crisp dwarf ember fjord grasp hatch inbox jumbo kiosk lunar medal').toUpperCase().split(/\s+/).filter(w=>w.length===5);
+const boardEl=document.getElementById('board'),kbEl=document.getElementById('kb'),msg=document.getElementById('msg');
+const KB=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];
+let answer,row,guess,over,keyState;
+function reset(){ answer=ANSWERS[Math.floor(Math.random()*ANSWERS.length)]; row=0; guess=''; over=false; keyState={};
+  buildBoard(); buildKb(); msg.textContent='Guess the 5-letter word in 6 tries'; }
+function buildBoard(){ boardEl.innerHTML=''; for(let r=0;r<6;r++){ const rd=document.createElement('div'); rd.className='row'; rd.id='r'+r;
+  for(let c=0;c<5;c++){ const t=document.createElement('div'); t.className='tile'; t.id=`t${r}-${c}`; rd.appendChild(t); } boardEl.appendChild(rd); } }
+function buildKb(){ kbEl.innerHTML=''; KB.forEach((line,i)=>{ const kr=document.createElement('div'); kr.className='krow';
+  if(i===2){ kr.appendChild(mkKey('ENTER')); }
+  for(const ch of line)kr.appendChild(mkKey(ch));
+  if(i===2){ kr.appendChild(mkKey('⌫')); }
+  kbEl.appendChild(kr); }); }
+function mkKey(label){ const b=document.createElement('button'); b.className='key'; b.textContent=label; b.dataset.k=label;
+  if(keyState[label])b.classList.add(keyState[label]); b.onclick=()=>press(label); return b; }
+function refreshKb(){ document.querySelectorAll('.key').forEach(b=>{ const s=keyState[b.dataset.k]; b.classList.remove('g','y','b'); if(s)b.classList.add(s); }); }
+function draw(){ for(let c=0;c<5;c++){ const t=document.getElementById(`t${row}-${c}`); t.textContent=guess[c]||''; t.classList.toggle('filled',!!guess[c]); } }
+function press(k){ if(over){ if(k==='ENTER')return; }
+  if(k==='ENTER')return submit();
+  if(k==='⌫'){ guess=guess.slice(0,-1); draw(); return; }
+  if(/^[A-Z]$/.test(k)&&guess.length<5){ guess+=k; draw(); } }
+function submit(){ if(over)return; if(guess.length<5){ flash('Not enough letters'); return; }
+  const res=score(guess,answer);
+  for(let c=0;c<5;c++){ const t=document.getElementById(`t${row}-${c}`); t.classList.add(res[c]); t.classList.remove('filled');
+    const ch=guess[c]; const rank={b:0,y:1,g:2}; if(!keyState[ch]||rank[res[c]]>rank[keyState[ch]])keyState[ch]=res[c]; }
+  refreshKb();
+  if(guess===answer){ over=true; msg.textContent=['🎯 Genius!','✨ Magnificent!','👏 Impressive!','😀 Nice!','😅 Phew!','😮 Just made it!'][row]; return; }
+  row++; guess='';
+  if(row>=6){ over=true; msg.textContent=`💡 The word was ${answer}`; } }
+function score(g,a){ const res=Array(5).fill('b'); const cnt={};
+  for(const ch of a)cnt[ch]=(cnt[ch]||0)+1;
+  for(let i=0;i<5;i++)if(g[i]===a[i]){ res[i]='g'; cnt[g[i]]--; }
+  for(let i=0;i<5;i++)if(res[i]!=='g'&&cnt[g[i]]>0){ res[i]='y'; cnt[g[i]]--; }
+  return res; }
+function flash(m){ const prev=msg.textContent; msg.textContent=m; setTimeout(()=>{ if(!over)msg.textContent=prev; },1000); }
+addEventListener('keydown',e=>{ if(e.key==='Enter')press('ENTER'); else if(e.key==='Backspace')press('⌫'); else { const k=e.key.toUpperCase(); if(/^[A-Z]$/.test(k))press(k); } });
+document.getElementById('btn').onclick=reset;
+reset();
+</script>
+</body>
+</html>
